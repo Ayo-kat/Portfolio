@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jack — 3D Creator</title>
+
+    <!-- Google Font: Kanit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+
+    <style>
+        /* Global reset & base */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body,
+        #root,
+        .app-wrapper {
+            background: #0C0C0C;
+            font-family: 'Kanit', sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        .app-wrapper {
+            overflow-x: clip;
+        }
+
+        .hero-heading {
+            background: linear-gradient(180deg, #646973 0%, #BBCCD7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* Custom scrollbar (optional) */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0C0C0C;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #646973;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #BBCCD7;
+        }
+
+        /* Utility for will-change */
+        .will-transform {
+            will-change: transform;
+        }
+
+        /* Marquee row container */
+        .marquee-row {
+            display: flex;
+            gap: 0.75rem;
+            will-change: transform;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "react": "https://esm.sh/react@18.3.1?dev",
+                "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?dev",
+                "framer-motion": "https://esm.sh/framer-motion@12.38.0?dev",
+                "lucide-react": "https://esm.sh/lucide-react@0.344.0?dev"
+            }
+        }
+    </script>
+
+    <script type="module">
+        // ─── Imports ───────────────────────────────────────────────────────────
+        import React, {
+            useState,
+            useEffect,
+            useRef,
+            useCallback,
+            useMemo,
+            forwardRef,
+            createElement,
+            useLayoutEffect,
+            useContext,
+            createContext,
+            useId
+        } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import {
+            motion,
+            useScroll,
+            useTransform,
+            useSpring,
+            useInView,
+            AnimatePresence,
+            MotionConfig,
+            Variants,
+            MotionValue,
+            useMotionValue,
+            useMotionValueEvent,
+            useAnimation,
+            useVelocity,
+            useTime,
+            useTransform as useTransformFramer,
+            useViewportScroll
+        } from 'framer-motion';
+        import {
+            Menu,
+            X,
+            ExternalLink,
+            ArrowUpRight,
+            Mail,
+            Phone,
+            MapPin,
+            Github,
+            Linkedin,
+            Twitter,
+            Sparkles,
+            Star,
+            Award,
+            Briefcase,
+            Users,
+            Layers,
+            Zap,
+            Globe,
+            Camera,
+            Palette,
+            Code,
+            Monitor,
+            Smartphone,
+            Tablet,
+            Layout,
+            Circle,
+            ArrowRight
+        } from 'lucide-react';
+
+        // ─── Tailwind classes injected via CDN ──────────────────────────────
+        // We'll use Tailwind directly in className strings.
+
+        // ─── Types ─────────────────────────────────────────────────────────────
+        interface FadeInProps {
+            children: React.ReactNode;
+            as?: keyof HTMLElementTagNameMap;
+            delay?: number;
+            duration?: number;
+            x?: number;
+            y?: number;
+            className?: string;
+            once?: boolean;
+            margin?: string;
+            amount?: number;
+            [key: string]: any;
+        }
+
+        interface MagnetProps {
+            children: React.ReactNode;
+            padding?: number;
+            strength?: number;
+            activeTransition?: string;
+            inactiveTransition?: string;
+            className?: string;
+        }
+
+        interface AnimatedTextProps {
+            text: string;
+            className?: string;
+            offset?: [string, string];
+            as?: keyof HTMLElementTagNameMap;
+            [key: string]: any;
+        }
+
+        interface ContactButtonProps {
+            className?: string;
+        }
+
+        interface LiveProjectButtonProps {
+            className?: string;
+            onClick?: () => void;
+        }
+
+        // ─── FadeIn Component ─────────────────────────────────────────────────
+        const FadeIn = forwardRef<HTMLElement, FadeInProps>(({
+            children,
+            as = 'div',
+            delay = 0,
+            duration = 0.7,
+            x = 0,
+            y = 30,
+            className = '',
+            once = true,
+            margin = '50px',
+            amount = 0,
+            ...props
+        }, ref) => {
+            const MotionTag = motion[as as keyof typeof motion] as any;
+            return (
+                <MotionTag
+                    ref={ref}
+                    initial={{ opacity: 0, x, y }}
+                    whileInView={{ opacity: 1, x: 0, y: 0 }}
+                    viewport={{ once, margin, amount }}
+                    transition={{
+                        duration,
+                        delay,
+                        ease: [0.25, 0.1, 0.25, 1],
+                    }}
+                    className={className}
+                    {...props}
+                >
+                    {children}
+                </MotionTag>
+            );
+        });
+        FadeIn.displayName = 'FadeIn';
+
+        // ─── Magnet Component ──────────────────────────────────────────────────
+        const Magnet: React.FC<MagnetProps> = ({
+            children,
+            padding = 150,
+            strength = 3,
+            activeTransition = 'transform 0.3s ease-out',
+            inactiveTransition = 'transform 0.6s ease-in-out',
+            className = '',
+        }) => {
+            const ref = useRef<HTMLDivElement>(null);
+            const [isActive, setIsActive] = useState(false);
+            const [transform, setTransform] = useState('translate3d(0,0,0)');
+
+            const handleMouseMove = useCallback((e: MouseEvent) => {
+                if (!ref.current) return;
+                const rect = ref.current.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                const dx = e.clientX - centerX;
+                const dy = e.clientY - centerY;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const maxDist = Math.max(rect.width, rect.height) / 2 + padding;
+
+                if (distance < maxDist) {
+                    setIsActive(true);
+                    const factor = 1 - (distance / maxDist);
+                    const moveX = (dx / strength) * factor;
+                    const moveY = (dy / strength) * factor;
+                    setTransform(`translate3d(${moveX}px, ${moveY}px, 0)`);
+                } else {
+                    setIsActive(false);
+                    setTransform('translate3d(0,0,0)');
+                }
+            }, [padding, strength]);
+
+            const handleMouseLeave = useCallback(() => {
+                setIsActive(false);
+                setTransform('translate3d(0,0,0)');
+            }, []);
+
+            useEffect(() => {
+                const el = ref.current;
+                if (!el) return;
+                el.addEventListener('mousemove', handleMouseMove);
+                el.addEventListener('mouseleave', handleMouseLeave);
+                return () => {
+                    el.removeEventListener('mousemove', handleMouseMove);
+                    el.removeEventListener('mouseleave', handleMouseLeave);
+                };
+            }, [handleMouseMove, handleMouseLeave]);
+
+            return (
+                <div
+                    ref={ref}
+                    className={className}
+                    style={{
+                        transform,
+                        transition: isActive ? activeTransition : inactiveTransition,
+                        willChange: 'transform',
+                        display: 'inline-block',
+                    }}
+                >
+                    {children}
+                </div>
+            );
+        };
+
+        // ─── AnimatedText Component ──────────────────────────────────────────
+        const AnimatedText: React.FC<AnimatedTextProps> = ({
+            text,
+            className = '',
+            offset = ['start 0.8', 'end 0.2'],
+            as = 'p',
+            ...props
+        }) => {
+            const ref = useRef<HTMLElement>(null);
+            const { scrollYProgress } = useScroll({
+                target: ref,
+                offset: offset as any,
+            });
+
+            const chars = text.split('');
+
+            return createElement(
+                as,
+                {
+                    ref,
+                    className,
+                    ...props,
+                },
+                chars.map((char, i) => {
+                    const progress = useTransform(
+                        scrollYProgress,
+                        [0, 1],
+                        [0.2 + (i / chars.length) * 0.8, 1]
+                    );
+                    const opacity = useTransform(progress, [0, 1], [0.2, 1]);
+                    return (
+                        <span
+                            key={i}
+                            style={{
+                                opacity: opacity as any,
+                                display: 'inline',
+                                whiteSpace: 'pre',
+                            }}
+                        >
+                            {char}
+                        </span>
+                    );
+                })
+            );
+        };
+
+        // ─── ContactButton ─────────────────────────────────────────────────────
+        const ContactButton: React.FC<ContactButtonProps> = ({ className = '' }) => {
+            return (
+                <button
+                    className={`
+                rounded-full 
+                px-8 py-3 sm:px-10 sm:py-3.5 md:px-12 md:py-4
+                text-xs sm:text-sm md:text-base
+                font-medium uppercase tracking-widest text-white
+                relative
+                ${className}
+              `}
+                    style={{
+                        background: 'linear-gradient(123deg, #18011F 7%, #B600A8 37%, #7621B0 72%, #BE4C00 100%)',
+                        boxShadow: '0px 4px 4px rgba(181, 1, 167, 0.25), inset 4px 4px 12px #7721B1',
+                        outline: '2px solid white',
+                        outlineOffset: '-3px',
+                    }}
+                >
+                    Contact Me
+                </button>
+            );
+        };
+
+        // ─── LiveProjectButton ──────────────────────────────────────────────────
+        const LiveProjectButton: React.FC<LiveProjectButtonProps> = ({
+            className = '',
+            onClick,
+        }) => {
+            return (
+                <button
+                    onClick={onClick}
+                    className={`
+                rounded-full 
+                border-2 border-[#D7E2EA] 
+                px-8 py-3 sm:px-10 sm:py-3.5
+                text-sm sm:text-base
+                font-medium uppercase tracking-widest text-[#D7E2EA]
+                transition-colors duration-200
+                hover:bg-[#D7E2EA]/10
+                ${className}
+              `}
+                >
+                    Live Project
+                </button>
+            );
+        };
+
+        // ─── Navbar ─────────────────────────────────────────────────────────────
+        const Navbar: React.FC = () => {
+            const links = ['About', 'Price', 'Projects', 'Contact'];
+
+            return (
+                <FadeIn as="nav" delay={0} y={-20} className="w-full px-6 md:px-10 pt-6 md:pt-8">
+                    <div className="flex justify-between items-center max-w-7xl mx-auto">
+                        {links.map((link) => (
+                            <a
+                                key={link}
+                                href={`#${link.toLowerCase()}`}
+                                className="text-[#D7E2EA] font-medium uppercase tracking-wider text-sm md:text-lg lg:text-[1.4rem] transition-opacity duration-200 hover:opacity-70"
+                            >
+                                {link}
+                            </a>
+                        ))}
+                    </div>
+                </FadeIn>
+            );
+        };
+
+        // ─── HeroSection ──────────────────────────────────────────────────────
+        const HeroSection: React.FC = () => {
+            return (
+                <section className="h-screen flex flex-col overflow-x-clip relative">
+                    <Navbar />
+
+                    {/* Hero Heading */}
+                    <FadeIn
+                        as="div"
+                        delay={0.15}
+                        y={40}
+                        className="flex-1 flex items-center justify-center overflow-hidden w-full mt-6 sm:mt-4 md:-mt-5"
+                    >
+                        <h1
+                            className="hero-heading font-black uppercase tracking-tight leading-none whitespace-nowrap w-full text-center text-[14vw] sm:text-[15vw] md:text-[16vw] lg:text-[17.5vw]"
+                        >
+                            Hi, i&rsquo;m jack
+                        </h1>
+                    </FadeIn>
+
+                    {/* Bottom bar */}
+                    <div className="flex justify-between items-end pb-7 sm:pb-8 md:pb-10 px-6 md:px-10">
+                        <FadeIn
+                            as="p"
+                            delay={0.35}
+                            y={20}
+                            className="text-[#D7E2EA] font-light uppercase tracking-wide leading-snug"
+                            style={{ fontSize: 'clamp(0.75rem, 1.4vw, 1.5rem)', maxWidth: 'min(160px, 30vw)' }}
+                        >
+                            a 3d creator driven by crafting striking and unforgettable projects
+                        </FadeIn>
+                        <FadeIn delay={0.5} y={20}>
+                            <ContactButton />
+                        </FadeIn>
+                    </div>
+
+                    {/* Hero Portrait */}
+                    <FadeIn
+                        as="div"
+                        delay={0.6}
+                        y={30}
+                        className="absolute left-1/2 -translate-x-1/2 z-10 w-[280px] sm:w-[360px] md:w-[440px] lg:w-[520px] top-1/2 -translate-y-1/2 sm:top-auto sm:translate-y-0 sm:bottom-0 pointer-events-none sm:pointer-events-auto"
+                    >
+                        <Magnet padding={150} strength={3}>
+                            <img
+                                src="https://shrug-person-78902957.figma.site/_components/v2/d24c01ad3a56fc65e942a1f501eb73db42d7cf9a/Rectangle_40443.81459862.png"
+                                alt="Jack Portrait"
+                                className="w-full h-auto object-contain"
+                                loading="lazy"
+                                draggable={false}
+                            />
+                        </Magnet>
+                    </FadeIn>
+                </section>
+            );
+        };
+
+        // ─── MarqueeSection ──────────────────────────────────────────────────
+        const MarqueeSection: React.FC = () => {
+            const sectionRef = useRef<HTMLElement>(null);
+            const [scrollOffset, setScrollOffset] = useState(0);
+
+            const images = [
+                'https://motionsites.ai/assets/hero-space-voyage-preview-eECLH3Yc.gif',
+                'https://motionsites.ai/assets/hero-codenest-preview-Cgppc2qV.gif',
+                'https://motionsites.ai/assets/hero-vex-ventures-preview-BczMFIiw.gif',
+                'https://motionsites.ai/assets/hero-stellar-ai-v2-preview-DjvxjG3C.gif',
+                'https://motionsites.ai/assets/hero-asme-preview-B_nGDnTP.gif',
+                'https://motionsites.ai/assets/hero-transform-data-preview-Cx5OU29N.gif',
+                'https://motionsites.ai/assets/hero-vitara-preview-Cjz2QYyU.gif',
+                'https://motionsites.ai/assets/hero-terra-preview-BFjrCr7T.gif',
+                'https://motionsites.ai/assets/hero-skyelite-preview-DHaZIgUv.gif',
+                'https://motionsites.ai/assets/hero-aethera-preview-DknSlcTa.gif',
+                'https://motionsites.ai/assets/hero-designpro-preview-D8c5_een.gif',
+                'https://motionsites.ai/assets/hero-stellar-ai-preview-D3HL6bw1.gif',
+                'https://motionsites.ai/assets/hero-xportfolio-preview-D4A8maiC.gif',
+                'https://motionsites.ai/assets/hero-orbit-web3-preview-BXt4OttD.gif',
+                'https://motionsites.ai/assets/hero-nexora-preview-cx5HmUgo.gif',
+                'https://motionsites.ai/assets/hero-evr-ventures-preview-DZxeVFEX.gif',
+                'https://motionsites.ai/assets/hero-planet-orbit-preview-DWAP8Z1P.gif',
+                'https://motionsites.ai/assets/hero-new-era-preview-CocuDUm9.gif',
+                'https://motionsites.ai/assets/hero-wealth-preview-B70idl_u.gif',
+                'https://motionsites.ai/assets/hero-luminex-preview-CxOP7ce6.gif',
+                'https://motionsites.ai/assets/hero-celestia-preview-0yO3jXO8.gif',
+            ];
+
+            const row1Images = images.slice(0, 11);
+            const row2Images = images.slice(11);
+
+            const tripledRow1 = useMemo(() => [...row1Images, ...row1Images, ...row1Images], [row1Images]);
+            const tripledRow2 = useMemo(() => [...row2Images, ...row2Images, ...row2Images], [row2Images]);
+
+            useEffect(() => {
+                const handleScroll = () => {
+                    if (!sectionRef.current) return;
+                    const rect = sectionRef.current.getBoundingClientRect();
+                    const sectionTop = rect.top + window.scrollY;
+                    const offset = (window.scrollY - sectionTop + window.innerHeight) * 0.3;
+                    setScrollOffset(offset);
+                };
+
+                window.addEventListener('scroll', handleScroll, { passive: true });
+                handleScroll();
+                return () => window.removeEventListener('scroll', handleScroll);
+            }, []);
+
+            const row1Transform = useMemo(() => `translateX(${scrollOffset - 200}px)`, [scrollOffset]);
+            const row2Transform = useMemo(() => `translateX(${-(scrollOffset - 200)}px)`, [scrollOffset]);
+
+            return (
+                <section
+                    ref={sectionRef}
+                    className="bg-[#0C0C0C] pt-24 sm:pt-32 md:pt-40 pb-10 overflow-hidden"
+                >
+                    <div className="flex flex-col gap-3">
+                        {/* Row 1 - moves RIGHT */}
+                        <div
+                            className="marquee-row"
+                            style={{ transform: row1Transform }}
+                        >
+                            {tripledRow1.map((url, i) => (
+                                <img
+                                    key={`r1-${i}`}
+                                    src={url}
+                                    alt={`marquee-${i}`}
+                                    className="w-[420px] h-[270px] rounded-2xl object-cover flex-shrink-0"
+                                    loading="lazy"
+                                />
+                            ))}
+                        </div>
+                        {/* Row 2 - moves LEFT */}
+                        <div
+                            className="marquee-row"
+                            style={{ transform: row2Transform }}
+                        >
+                            {tripledRow2.map((url, i) => (
+                                <img
+                                    key={`r2-${i}`}
+                                    src={url}
+                                    alt={`marquee-${i}`}
+                                    className="w-[420px] h-[270px] rounded-2xl object-cover flex-shrink-0"
+                                    loading="lazy"
+                                />
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // ─── AboutSection ─────────────────────────────────────────────────────
+        const AboutSection: React.FC = () => {
+            const aboutText =
+                "With more than five years of experience in design, i focus on branding, web design, and user experience, i truly enjoy working with businesses that aim to stand out and present their best image. Let's build something incredible together!";
+
+            return (
+                <section className="min-h-screen flex items-center justify-center px-5 sm:px-8 md:px-10 py-20 relative bg-[#0C0C0C]">
+                    {/* Decorative images */}
+                    {/* Top-left: Moon */}
+                    <FadeIn
+                        as="img"
+                        delay={0.1}
+                        x={-80}
+                        y={0}
+                        duration={0.9}
+                        src="https://shrug-person-78902957.figma.site/_components/v2/ebb2b8f25d8e24d5f0a5ca8af4c950de81aa2fd7/moon_icon.11395d36.png"
+                        alt="Moon"
+                        className="absolute top-[4%] left-[1%] sm:left-[2%] md:left-[4%] w-[120px] sm:w-[160px] md:w-[210px] pointer-events-none select-none"
+                    />
+                    {/* Bottom-left: 3D object */}
+                    <FadeIn
+                        as="img"
+                        delay={0.25}
+                        x={-80}
+                        y={0}
+                        duration={0.9}
+                        src="https://shrug-person-78902957.figma.site/_components/v2/ebb2b8f25d8e24d5f0a5ca8af4c950de81aa2fd7/p59_1.4659672e.png"
+                        alt="3D object"
+                        className="absolute bottom-[8%] left-[3%] sm:left-[6%] md:left-[10%] w-[100px] sm:w-[140px] md:w-[180px] pointer-events-none select-none"
+                    />
+                    {/* Top-right: Lego */}
+                    <FadeIn
+                        as="img"
+                        delay={0.15}
+                        x={80}
+                        y={0}
+                        duration={0.9}
+                        src="https://shrug-person-78902957.figma.site/_components/v2/ebb2b8f25d8e24d5f0a5ca8af4c950de81aa2fd7/lego_icon-1.703bb594.png"
+                        alt="Lego"
+                        className="absolute top-[4%] right-[1%] sm:right-[2%] md:right-[4%] w-[120px] sm:w-[160px] md:w-[210px] pointer-events-none select-none"
+                    />
+                    {/* Bottom-right: 3D group */}
+                    <FadeIn
+                        as="img"
+                        delay={0.3}
+                        x={80}
+                        y={0}
+                        duration={0.9}
+                        src="https://shrug-person-78902957.figma.site/_components/v2/ebb2b8f25d8e24d5f0a5ca8af4c950de81aa2fd7/Group_134-1.2e04f3ce.png"
+                        alt="3D group"
+                        className="absolute bottom-[8%] right-[3%] sm:right-[6%] md:right-[10%] w-[130px] sm:w-[170px] md:w-[220px] pointer-events-none select-none"
+                    />
+
+                    <div className="flex flex-col items-center max-w-4xl mx-auto w-full relative z-10">
+                        <FadeIn
+                            as="h2"
+                            delay={0}
+                            y={40}
+                            className="hero-heading font-black uppercase leading-none tracking-tight text-center"
+                            style={{ fontSize: 'clamp(3rem, 12vw, 160px)' }}
+                        >
+                            About me
+                        </FadeIn>
+
+                        <div className="mt-10 sm:mt-14 md:mt-16 max-w-[560px]">
+                            <AnimatedText
+                                text={aboutText}
+                                className="text-[#D7E2EA] font-medium text-center leading-relaxed"
+                                style={{ fontSize: 'clamp(1rem, 2vw, 1.35rem)' }}
+                                offset={['start 0.8', 'end 0.2']}
+                            />
+                        </div>
+
+                        <div className="mt-16 sm:mt-20 md:mt-24">
+                            <ContactButton />
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // ─── ServicesSection ──────────────────────────────────────────────────
+        const ServicesSection: React.FC = () => {
+            const services = [{
+                number: '01',
+                name: '3D Modeling',
+                desc: 'Creation of detailed objects, characters, or environments tailored to specific client needs, ideal for games, products, and visualizations.'
+            }, {
+                number: '02',
+                name: 'Rendering',
+                desc: 'High-quality, photorealistic renders that showcase designs with custom lighting, textures, and materials to bring concepts to life.'
+            }, {
+                number: '03',
+                name: 'Motion Design',
+                desc: 'Dynamic animations and motion graphics that add energy and storytelling to brands, products, and digital experiences.'
+            }, {
+                number: '04',
+                name: 'Branding',
+                desc: 'Crafting cohesive visual identities — from logos to full brand systems — that communicate a clear and memorable presence.'
+            }, {
+                number: '05',
+                name: 'Web Design',
+                desc: 'Designing clean, modern, and conversion-focused websites with attention to layout, typography, and user experience.'
+            }, ];
+
+            return (
+                <section
+                    className="bg-white rounded-t-[40px] sm:rounded-t-[50px] md:rounded-t-[60px] px-5 sm:px-8 md:px-10 py-20 sm:py-24 md:py-32"
+                >
+                    <h2
+                        className="text-[#0C0C0C] font-black uppercase text-center mb-16 sm:mb-20 md:mb-28"
+                        style={{ fontSize: 'clamp(3rem, 12vw, 160px)' }}
+                    >
+                        Services
+                    </h2>
+
+                    <div className="max-w-5xl mx-auto">
+                        {services.map((svc, i) => (
+                            <FadeIn
+                                key={svc.number}
+                                delay={i * 0.1}
+                                y={20}
+                                className={`
+                          flex flex-col sm:flex-row items-start gap-4 sm:gap-6
+                          border-b border-[rgba(12,12,12,0.15)] 
+                          py-8 sm:py-10 md:py-12
+                          ${i === services.length - 1 ? 'border-b-0' : ''}
+                        `}
+                            >
+                                <span
+                                    className="font-black text-[#0C0C0C] flex-shrink-0"
+                                    style={{ fontSize: 'clamp(3rem, 10vw, 140px)', lineHeight: 1 }}
+                                >
+                                    {svc.number}
+                                </span>
+                                <div className="flex flex-col flex-1 min-w-0">
+                                    <h3
+                                        className="font-medium uppercase text-[#0C0C0C]"
+                                        style={{ fontSize: 'clamp(1rem, 2.2vw, 2.1rem)' }}
+                                    >
+                                        {svc.name}
+                                    </h3>
+                                    <p
+                                        className="font-light leading-relaxed text-[#0C0C0C] opacity-60 max-w-2xl"
+                                        style={{ fontSize: 'clamp(0.85rem, 1.6vw, 1.25rem)' }}
+                                    >
+                                        {svc.desc}
+                                    </p>
+                                </div>
+                            </FadeIn>
+                        ))}
+                    </div>
+                </section>
+            );
+        };
+
+        // ─── ProjectsSection ──────────────────────────────────────────────────
+        const ProjectsSection: React.FC = () => {
+            const projects = [{
+                id: '01',
+                name: 'Nextlevel Studio',
+                category: 'Client',
+                images: {
+                    col1: [
+                        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055344_5eff02e0-87a5-41ce-b64f-eb08da8f33db.png&w=1280&q=85',
+                        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055431_11d841fd-8b41-46a5-82e4-b04f2407a7d8.png&w=1280&q=85',
+                    ],
+                    col2: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055451_e317bf2d-28d4-48cc-86b0-6f72f25b6327.png&w=1280&q=85',
+                },
+            }, {
+                id: '02',
+                name: 'Aura Brand Identity',
+                category: 'Personal',
+                images: {
+                    col1: [
+                        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055654_911201c5-36d9-4bc6-bac7-331adfce159f.png&w=1280&q=85',
+                        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055723_5ceda0b8-d9c2-4665-b2e3-83ba19ba76d1.png&w=1280&q=85',
+                    ],
+                    col2: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055753_adc5dcbd-a8e6-49c0-b43a-9b030d835cea.png&w=1280&q=85',
+                },
+            }, {
+                id: '03',
+                name: 'Solaris Digital',
+                category: 'Client',
+                images: {
+                    col1: [
+                        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055759_963cfb0b-4bd1-4b0f-9d0a-09bd6cf95b2f.png&w=1280&q=85',
+                        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_060108_438f781a-9846-4dcc-89ab-c4e6cb830f5b.png&w=1280&q=85',
+                    ],
+                    col2: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055818_9d062121-ad7e-46b9-999a-1a6a692ef1ee.png&w=1280&q=85',
+                },
+            }, ];
+
+            const containerRef = useRef<HTMLElement>(null);
+            const { scrollYProgress } = useScroll({
+                target: containerRef,
+                offset: ['start start', 'end end'],
+            });
+
+            return (
+                <section
+                    ref={containerRef}
+                    className="bg-[#0C0C0C] rounded-t-[40px] sm:rounded-t-[50px] md:rounded-t-[60px] -mt-10 sm:-mt-12 md:-mt-14 z-10 relative px-5 sm:px-8 md:px-10 pt-20 sm:pt-24 md:pt-32 pb-20"
+                >
+                    <h2
+                        className="hero-heading font-black uppercase text-center leading-none tracking-tight mb-20 sm:mb-24 md:mb-28"
+                        style={{ fontSize: 'clamp(3rem, 12vw, 160px)' }}
+                    >
+                        Project
+                    </h2>
+
+                    <div className="max-w-7xl mx-auto relative">
+                        {projects.map((project, index) => {
+                            const total = projects.length;
+                            const targetScale = 1 - (total - 1 - index) * 0.03;
+                            const topOffset = index * 28;
+
+                            // Use scroll progress for the sticky stacking effect
+                            const progress = useTransform(
+                                scrollYProgress,
+                                [index / total, (index + 1) / total],
+                                [1, 0]
+                            );
+                            const scale = useTransform(progress, [0, 1], [targetScale, 1]);
+                            const y = useTransform(progress, [0, 1], [topOffset * 0.8, 0]);
+
+                            return (
+                                <motion.div
+                                    key={project.id}
+                                    className="sticky top-24 md:top-32 h-[85vh] flex items-center justify-center"
+                                    style={{
+                                        scale,
+                                        y,
+                                        zIndex: total - index,
+                                    }}
+                                >
+                                    <div
+                                        className="w-full rounded-[40px] sm:rounded-[50px] md:rounded-[60px] border-2 border-[#D7E2EA] bg-[#0C0C0C] p-4 sm:p-6 md:p-8"
+                                    >
+                                        {/* Top row: number, category, name, live button */}
+                                        <div className="flex flex-wrap items-center gap-4 sm:gap-6 mb-6 sm:mb-8">
+                                            <span
+                                                className="font-black text-[#D7E2EA] leading-none"
+                                                style={{ fontSize: 'clamp(2.5rem, 8vw, 100px)' }}
+                                            >
+                                                {project.id}
+                                            </span>
+                                            <span className="text-[#D7E2EA] font-light uppercase tracking-wider text-sm sm:text-base">
+                                                {project.category}
+                                            </span>
+                                            <span className="text-[#D7E2EA] font-medium uppercase text-lg sm:text-xl md:text-2xl flex-1">
+                                                {project.name}
+                                            </span>
+                                            <LiveProjectButton />
+                                        </div>
+
+                                        {/* Image grid: 40% / 60% */}
+                                        <div className="grid grid-cols-[40%_60%] gap-3 sm:gap-4 md:gap-6">
+                                            {/* Left column: 2 stacked */}
+                                            <div className="flex flex-col gap-3 sm:gap-4 md:gap-6">
+                                                <img
+                                                    src={project.images.col1[0]}
+                                                    alt={`${project.name} 1`}
+                                                    className="w-full rounded-[40px] sm:rounded-[50px] md:rounded-[60px] object-cover"
+                                                    style={{ height: 'clamp(130px, 16vw, 230px)' }}
+                                                    loading="lazy"
+                                                />
+                                                <img
+                                                    src={project.images.col1[1]}
+                                                    alt={`${project.name} 2`}
+                                                    className="w-full rounded-[40px] sm:rounded-[50px] md:rounded-[60px] object-cover"
+                                                    style={{ height: 'clamp(160px, 22vw, 340px)' }}
+                                                    loading="lazy"
+                                                />
+                                            </div>
+                                            {/* Right column: tall image */}
+                                            <div>
+                                                <img
+                                                    src={project.images.col2}
+                                                    alt={`${project.name} 3`}
+                                                    className="w-full h-full rounded-[40px] sm:rounded-[50px] md:rounded-[60px] object-cover"
+                                                    loading="lazy"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            );
+                        })}
+                    </div>
+                </section>
+            );
+        };
+
+        // ─── App ──────────────────────────────────────────────────────────────
+        const App: React.FC = () => {
+            return (
+                <div className="app-wrapper">
+                    <HeroSection />
+                    <MarqueeSection />
+                    <AboutSection />
+                    <ServicesSection />
+                    <ProjectsSection />
+                </div>
+            );
+        };
+
+        // ─── Mount ────────────────────────────────────────────────────────────
+        const root = createRoot(document.getElementById('root')!);
+        root.render(<App />);
+    </script>
+</body>
+</html>
